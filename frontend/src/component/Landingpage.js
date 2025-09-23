@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Trophy, Users, MapPin, Star, ArrowRight, ChevronRight } from 'lucide-react';
-import { tournamentAPI } from '../services/api';
+import { tournamentAPI, userAPI } from '../services/api';
 
 const CricketTournamentLanding = () => {
   const [activeTab, setActiveTab] = useState('upcoming');
@@ -396,88 +396,42 @@ const CricketTournamentLanding = () => {
       };
       console.log('Submitting form data:', submissionData);
       
-      const response = await fetch('http://localhost:8000/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(submissionData),
-      });
+      const response = await userAPI.registerUser(submissionData);
 
-      console.log('Response status:', response.status);
+      console.log('Registration success:', response);
       
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Registration success:', data);
-        
-        // Update tournament registered teams counter
-        if (selectedTournament) {
-          setTournaments(prevTournaments => 
-            prevTournaments.map(tournament => 
-              tournament._id === selectedTournament._id 
-                ? { ...tournament, registeredTeams: tournament.registeredTeams + 1 }
-                : tournament
-            )
-          );
-        }
-        
-        // Success
-        showNotification('success', 'Registration Successful!', 'Your cricket tournament registration has been submitted successfully. We will contact you soon with further details.');
-        
-        // Close modal and reset selected tournament
-        setShowRegistration(false);
-        setSelectedTournament(null);
-        
-        // Reset form
-        setFormData({
-          fullName: '',
-          whatsappNumber: '',
-          email: '',
-          state: '',
-          district: '',
-          pincode: '',
-          type: '',
-          batsmanHanded: '',
-          bowlerHanded: '',
-          bowlerType: ''
-        });
-        clearErrors();
-      } else {
-        const errorData = await response.json();
-        console.error('Registration error response:', errorData);
-        
-        // Handle different types of errors
-        if (errorData.errors && errorData.errors.length > 0) {
-          // Validation errors from backend
-          setErrors({
-            ...errors,
-            general: errorData.errors.join(', ')
-          });
-          showNotification('error', 'Validation Failed', errorData.errors.join(', '));
-        } else if (errorData.message) {
-          if (errorData.message.includes('already exists')) {
-            setErrors({
-              ...errors,
-              general: 'A user with this email or WhatsApp number already exists.',
-              email: errorData.message.includes('email') ? 'Email already registered' : errors.email,
-              whatsappNumber: errorData.message.includes('WhatsApp') ? 'WhatsApp number already registered' : errors.whatsappNumber
-            });
-            showNotification('error', 'Registration Failed', 'A user with this email or WhatsApp number is already registered.');
-          } else {
-            setErrors({
-              ...errors,
-              general: errorData.message || 'Registration failed. Please try again.'
-            });
-            showNotification('error', 'Registration Failed', errorData.message || 'Registration failed. Please try again.');
-          }
-        } else {
-          setErrors({
-            ...errors,
-            general: 'Registration failed. Please try again.'
-          });
-          showNotification('error', 'Registration Failed', 'Registration failed. Please try again.');
-        }
+      // Update tournament registered teams counter
+      if (selectedTournament) {
+        setTournaments(prevTournaments => 
+          prevTournaments.map(tournament => 
+            tournament._id === selectedTournament._id 
+              ? { ...tournament, registeredTeams: tournament.registeredTeams + 1 }
+              : tournament
+          )
+        );
       }
+      
+      // Success
+      showNotification('success', 'Registration Successful!', 'Your cricket tournament registration has been submitted successfully. We will contact you soon with further details.');
+      
+      // Close modal and reset selected tournament
+      setShowRegistration(false);
+      setSelectedTournament(null);
+      
+      // Reset form
+      setFormData({
+        fullName: '',
+        whatsappNumber: '',
+        email: '',
+        state: '',
+        district: '',
+        pincode: '',
+        type: '',
+        batsmanHanded: '',
+        bowlerHanded: '',
+        bowlerType: ''
+      });
+      clearErrors();
     } catch (error) {
       console.error('Registration error:', error);
       setErrors({
