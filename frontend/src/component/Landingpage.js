@@ -1,9 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, Trophy, Users, MapPin, Star, ArrowRight, ChevronRight } from 'lucide-react';
+import { tournamentAPI } from '../services/api';
 
 const CricketTournamentLanding = () => {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [showRegistration, setShowRegistration] = useState(false);
+  const [selectedTournament, setSelectedTournament] = useState(null);
+  const [tournaments, setTournaments] = useState([]); 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchTournaments = async () => {
+      try {
+        console.log('🔄 Fetching tournaments from API...');
+        setLoading(true);
+        const tournamentsData = await tournamentAPI.getAllTournaments();
+        console.log('✅ Tournaments fetched:', tournamentsData);
+        setTournaments(tournamentsData);
+      } catch (error) {
+        console.error('❌ Error fetching tournaments:', error);
+        setError('Failed to load tournaments');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTournaments();
+  }, []);
   const [formData, setFormData] = useState({
     fullName: '',
     whatsappNumber: '',
@@ -295,58 +319,31 @@ const CricketTournamentLanding = () => {
     'Puducherry': ['Karaikal', 'Mahe', 'Puducherry', 'Yanam']
   };
 
-  const upcomingTournaments = [
-    {
-      id: 1,
-      title: "Winter Championship 2025",
-      date: "December 15-17, 2025",
-      venue: "Central Cricket Ground",
-      teams: 16,
-      prizePool: "$10,000",
-      status: "Registration Open",
-      image: "🏏"
-    },
-    {
-      id: 2,
-      title: "New Year Blast 2026",
-      date: "January 5-7, 2026", 
-      venue: "Stadium Park",
-      teams: 12,
-      prizePool: "$7,500",
-      status: "Coming Soon",
-      image: "🎆"
-    }
-  ];
+  // Filter tournaments based on status
+  const upcomingTournaments = tournaments.filter(tournament => 
+    tournament.status === 'upcoming' || tournament.status === 'active'
+  ).map(tournament => ({
+    id: tournament._id,
+    title: tournament.title,
+    date: `${new Date(tournament.startDate).toLocaleDateString()} - ${new Date(tournament.endDate).toLocaleDateString()}`,
+    venue: tournament.venue,
+    teams: tournament.maxTeams,
+    prizePool: `₹${tournament.prizePool.toLocaleString()}`,
+    status: new Date(tournament.registrationDeadline) > new Date() ? 'Registration Open' : 'Coming Soon',
+    image: '🏏'
+  }));
 
-  const previousTournaments = [
-    {
-      id: 1,
-      title: "Summer League 2025",
-      date: "August 20-22, 2025",
-      winner: "Lightning Bolts",
-      runner: "Thunder Hawks",
-      teams: 20,
-      image: "☀️"
-    },
-    {
-      id: 2,
-      title: "Spring Cup 2025",
-      date: "April 10-12, 2025", 
-      winner: "Fire Dragons",
-      runner: "Storm Riders",
-      teams: 16,
-      image: "🌸"
-    },
-    {
-      id: 3,
-      title: "Championship 2024",
-      date: "November 15-17, 2024",
-      winner: "Royal Eagles",
-      runner: "Night Wolves",
-      teams: 24,
-      image: "👑"
-    }
-  ];
+  const previousTournaments = tournaments.filter(tournament => 
+    tournament.status === 'completed'
+  ).map(tournament => ({
+    id: tournament._id,
+    title: tournament.title,
+    date: `${new Date(tournament.startDate).toLocaleDateString()} - ${new Date(tournament.endDate).toLocaleDateString()}`,
+    winner: tournament.winner || 'TBD',
+    runner: tournament.runnerUp || 'TBD',
+    teams: tournament.maxTeams,
+    image: '🏆'
+  }));
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -412,8 +409,25 @@ const CricketTournamentLanding = () => {
       if (response.ok) {
         const data = await response.json();
         console.log('Registration success:', data);
+        
+        // Update tournament registered teams counter
+        if (selectedTournament) {
+          setTournaments(prevTournaments => 
+            prevTournaments.map(tournament => 
+              tournament._id === selectedTournament._id 
+                ? { ...tournament, registeredTeams: tournament.registeredTeams + 1 }
+                : tournament
+            )
+          );
+        }
+        
         // Success
         showNotification('success', 'Registration Successful!', 'Your cricket tournament registration has been submitted successfully. We will contact you soon with further details.');
+        
+        // Close modal and reset selected tournament
+        setShowRegistration(false);
+        setSelectedTournament(null);
+        
         // Reset form
         setFormData({
           fullName: '',
@@ -553,13 +567,6 @@ const CricketTournamentLanding = () => {
                 <p className="text-gray-600 text-xs sm:text-sm leading-tight hidden sm:block">Where Champions Are Made</p>
               </div>
             </div>
-            <button 
-              onClick={() => setShowRegistration(true)}
-              className="bg-gradient-to-r from-blue-600 to-green-600 hover:from-blue-700 hover:to-green-700 text-white px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl font-medium shadow-md transform transition-all duration-200 hover:scale-105 hover:shadow-lg flex items-center space-x-1 sm:space-x-2 border border-blue-500/20 flex-shrink-0"
-            >
-              <Users className="w-4 h-4" />
-              <span className="text-xs sm:text-sm font-medium tracking-wide">Register</span>
-            </button>
           </div>
         </div>
       </header>
@@ -627,90 +634,108 @@ const CricketTournamentLanding = () => {
             </div>
           </div>
 
-          {/* Upcoming Tournaments */}
-          {activeTab === 'upcoming' && (
-            <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-              {upcomingTournaments.map((tournament) => (
-                <div key={tournament.id} className="bg-gradient-to-br from-blue-50 to-white p-8 rounded-2xl shadow-xl border border-blue-100 hover:shadow-2xl transform transition hover:scale-105">
-                  <div className="text-center mb-6">
-                    <div className="text-4xl mb-4">{tournament.image}</div>
-                    <h3 className="text-2xl font-bold text-gray-800 mb-2">{tournament.title}</h3>
-                    <div className={`inline-block px-4 py-2 rounded-full text-sm font-semibold ${
-                      tournament.status === 'Registration Open' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {tournament.status}
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-3 text-gray-600">
-                      <Calendar className="w-5 h-5 text-blue-600" />
-                      <span>{tournament.date}</span>
-                    </div>
-                    <div className="flex items-center space-x-3 text-gray-600">
-                      <MapPin className="w-5 h-5 text-blue-600" />
-                      <span>{tournament.venue}</span>
-                    </div>
-                    <div className="flex items-center space-x-3 text-gray-600">
-                      <Users className="w-5 h-5 text-blue-600" />
-                      <span>{tournament.teams} Teams</span>
-                    </div>
-                    <div className="flex items-center space-x-3 text-gray-600">
-                      <Trophy className="w-5 h-5 text-blue-600" />
-                      <span>Prize Pool: {tournament.prizePool}</span>
-                    </div>
-                  </div>
-
-                  {tournament.status === 'Registration Open' && (
-                    <button 
-                      onClick={() => setShowRegistration(true)}
-                      className="w-full mt-6 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white py-3 rounded-xl font-semibold shadow-lg transition duration-300 flex items-center justify-center space-x-2"
-                    >
-                      <span>Register Team</span>
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  )}
-                </div>
-              ))}
+          {/* Tournament Cards */}
+          {loading ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p className="text-gray-600">Loading tournaments...</p>
+              </div>
             </div>
-          )}
-
-          {/* Previous Tournaments */}
-          {activeTab === 'previous' && (
-            <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-              {previousTournaments.map((tournament) => (
-                <div key={tournament.id} className="bg-gradient-to-br from-gray-50 to-white p-6 rounded-2xl shadow-lg border hover:shadow-xl transform transition hover:scale-105">
-                  <div className="text-center mb-4">
-                    <div className="text-3xl mb-3">{tournament.image}</div>
-                    <h3 className="text-xl font-bold text-gray-800 mb-2">{tournament.title}</h3>
-                    <p className="text-gray-600 text-sm">{tournament.date}</p>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <div className="bg-gradient-to-r from-yellow-50 to-yellow-100 p-3 rounded-lg">
-                      <div className="flex items-center space-x-2 mb-1">
-                        <Trophy className="w-4 h-4 text-yellow-600" />
-                        <span className="text-sm font-semibold text-yellow-800">Champion</span>
+          ) : error ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="text-center">
+                <div className="text-6xl mb-4">⚠️</div>
+                <h3 className="text-2xl font-bold text-gray-800 mb-2">Error Loading Tournaments</h3>
+                <p className="text-gray-600">{error}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {(() => {
+                const filteredTournaments = tournaments.filter(tournament => {
+                  return activeTab === 'upcoming' 
+                    ? tournament.status === 'upcoming' || tournament.status === 'active'
+                    : tournament.status === 'completed';
+                });
+                console.log(`📊 Displaying ${filteredTournaments.length} tournaments for tab: ${activeTab}`);
+                console.log('📋 Filtered tournaments:', filteredTournaments);
+                return filteredTournaments;
+              })()
+              .map((tournament) => (
+                  <div key={tournament._id} className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition duration-300">
+                    <div className="relative">
+                      <div className="h-48 bg-gradient-to-br from-blue-600 to-green-600 flex items-center justify-center">
+                        <div className="text-white text-center">
+                          <div className="text-5xl mb-2">🏏</div>
+                          <h3 className="text-2xl font-bold">{tournament.title}</h3>
+                        </div>
                       </div>
-                      <p className="font-bold text-yellow-900">{tournament.winner}</p>
+                      <div className="absolute top-4 right-4">
+                        <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                          tournament.status === 'upcoming' ? 'bg-yellow-100 text-yellow-800' :
+                          tournament.status === 'active' ? 'bg-green-100 text-green-800' :
+                          tournament.status === 'completed' ? 'bg-blue-100 text-blue-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1)}
+                        </span>
+                      </div>
                     </div>
                     
-                    <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg">
-                      <div className="flex items-center space-x-2 mb-1">
-                        <Star className="w-4 h-4 text-gray-600" />
-                        <span className="text-sm font-semibold text-gray-700">Runner-up</span>
+                    <div className="p-6">
+                      <div className="space-y-4">
+                        <div className="flex items-center text-gray-600">
+                          <Calendar className="w-5 h-5 mr-2" />
+                          <span>{new Date(tournament.startDate).toLocaleDateString()} - {new Date(tournament.endDate).toLocaleDateString()}</span>
+                        </div>
+                        
+                        <div className="flex items-center text-gray-600">
+                          <MapPin className="w-5 h-5 mr-2" />
+                          <span>{tournament.venue}</span>
+                        </div>
+                        
+                        <div className="flex items-center text-gray-600">
+                          <Users className="w-5 h-5 mr-2" />
+                          <span>{tournament.registeredTeams}/{tournament.maxTeams} Teams</span>
+                        </div>
+                        
+                        <div className="flex items-center text-gray-600">
+                          <Trophy className="w-5 h-5 mr-2" />
+                          <span>Prize Pool: ₹{tournament.prizePool.toLocaleString()}</span>
+                        </div>
+                        
+                        <div className="pt-4">
+                          <div className="flex justify-between items-center mb-2">
+                            <span className="text-sm text-gray-600">Registration Progress</span>
+                            <span className="text-sm font-semibold text-gray-800">
+                              {Math.round((tournament.registeredTeams / tournament.maxTeams) * 100)}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                              className="bg-gradient-to-r from-blue-600 to-green-600 h-2 rounded-full" 
+                              style={{ width: `${Math.round((tournament.registeredTeams / tournament.maxTeams) * 100)}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                        
+                        <div className="pt-4">
+                          <button 
+                            onClick={() => {
+                              setSelectedTournament(tournament);
+                              setShowRegistration(true);
+                            }}
+                            className="w-full bg-gradient-to-r from-blue-600 to-green-600 text-white py-3 px-6 rounded-lg font-semibold hover:from-blue-700 hover:to-green-700 transition duration-300"
+                          >
+                            Register Now
+                          </button>
+                        </div>
                       </div>
-                      <p className="font-bold text-gray-800">{tournament.runner}</p>
-                    </div>
-                    
-                    <div className="flex items-center justify-between text-sm text-gray-600">
-                      <span>Teams: {tournament.teams}</span>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              }
             </div>
           )}
         </div>
@@ -980,7 +1005,10 @@ const CricketTournamentLanding = () => {
                 <div className="flex space-x-4 pt-4">
                   <button
                     type="button"
-                    onClick={() => setShowRegistration(false)}
+                    onClick={() => {
+                      setShowRegistration(false);
+                      setSelectedTournament(null);
+                    }}
                     className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition duration-200"
                   >
                     Cancel

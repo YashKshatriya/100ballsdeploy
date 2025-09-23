@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import connectDB from "./config/db.js";
 import registrationRoutes from "./routes/registrationRoutes.js";
+import tournamentRoutes from "./routes/tournamentRoutes.js";
 import { validateRegistration, errorHandler, notFound } from "./middleware/validation.js";
 
 dotenv.config();
@@ -23,6 +24,7 @@ app.use((req, res, next) => {
 
 // routes
 app.use("/api", registrationRoutes);
+app.use("/api/tournaments", tournamentRoutes);
 
 // health
 app.get("/", (req, res) => res.send("Cricket Tournament API is running..."));
